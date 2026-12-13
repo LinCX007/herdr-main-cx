@@ -31,9 +31,10 @@ pwsh -ExecutionPolicy Bypass -File $HOME\.config\herdr-app\sync\sync.ps1
 
 ## Install
 
+Prefer the git setup above. Without git (no later sync):
+
 1. Install Herdr on the target computer and start it once.
-2. Double-click `herdr-main-cx-install.cmd` (single file, nothing to extract).
-   From the zip instead: extract it, then run `install.cmd`:
+2. Copy this repository there and run `install.cmd` in its folder:
 
 ```bat
 install.cmd
