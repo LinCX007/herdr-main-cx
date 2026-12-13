@@ -1,0 +1,52 @@
+{
+  "layout": "main-cx",
+  "title": "Herdr Nested",
+  "mods": [
+    "agent-menu",
+    "agent-usage",
+    "back-and-forward",
+    "better-config",
+    "better-search",
+    "better-sidebar",
+    "branch-issue",
+    "editor-links",
+    "file-editor",
+    "file-explorer",
+    "git-diff",
+    "git-panel",
+    "go-to-file",
+    "hide-names",
+    "my-files",
+    "my-files-menu",
+    "my-pane",
+    "my-tabs",
+    "pick-space",
+    "powertools-settings",
+    "project-search",
+    "quick-actions",
+    "sheet-side-nested",
+    "spaces-sidebar",
+    "tabs-names",
+    "tickets"
+  ],
+  "shipped": [
+    "agents",
+    "changes",
+    "files",
+    "machine-add",
+    "menu",
+    "new-menu",
+    "pane",
+    "picker",
+    "tabs",
+    "workspace-chrome",
+    "worktree"
+  ],
+  "terminals": [
+    "git"
+  ],
+  "settings": {
+    "space_marks": "letter"
+  },
+  "herdr_app": "0.1.21"
+}
