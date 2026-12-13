@@ -1,10 +1,39 @@
 # Herdr Nested (main-cx) layout pack
 
+## Keep two computers in sync
+
+The Herdr home folder itself is the git working tree; `.gitignore` lists what is shared.
+
+```mermaid
+flowchart LR
+  A[Computer A home] -->|sync.ps1| R[(Private GitHub repo)]
+  R -->|sync.ps1| B[Computer B home]
+  B -->|sync.ps1| R
+```
+
+First time on another computer (Herdr started once, `gh auth login` done):
+
+```powershell
+gh repo clone LinCX007/herdr-main-cx $env:TEMP\herdr-sync
+pwsh -ExecutionPolicy Bypass -File $env:TEMP\herdr-sync\sync\setup.ps1
+```
+
+Every day, before you start and after you change the layout:
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File $HOME\.config\herdr-app\sync\sync.ps1
+```
+
+- Shared: `layouts/main-cx.json`, the personal mods, `keys.json`, `settings.json`, `AGENTS.local.md`.
+- Per computer: panel sizes, spaces, tickets (`.scratch/`), sign-ins.
+- A new mod is not shared until you add it to `.gitignore`.
+- On a conflict, fix the marked file, run `git rebase --continue`, then `sync.ps1` again.
+
 ## Install
 
 1. Install Herdr on the target computer and start it once.
-2. Download `herdr-main-cx-install.cmd` from the latest GitHub Release and double-click it.
-   From a clone or the zip instead: run `install.cmd` in the repository folder:
+2. Double-click `herdr-main-cx-install.cmd` (single file, nothing to extract).
+   From the zip instead: extract it, then run `install.cmd`:
 
 ```bat
 install.cmd
@@ -33,7 +62,8 @@ Herdr 0.1.21 or newer, `git`, `sh` (Git for Windows `usr\bin` on PATH), Node.js 
 
 - Overwritten files are copied to `<home>\.backup\<time>\` first.
 - A key you already bound is never replaced; the log lists each one as `KEPT YOUR KEY`.
-- Only the layout's options are added to `settings.json`. Zoom, appearance and fonts stay yours.
-- Panel widths are not carried over (`layouts\.state` is left alone).
-- Not included: spaces, tabs, tickets (`.scratch\`), sign-ins, and Herdr's own mods.
+- Zoom, light/dark, font weight, sounds and the layout's options are copied into `settings.json`
+  (`-KeepMySettings` keeps yours). Right-panel visibility, sizes and tab are applied when it switches.
+- Issues panel: a group (with its icon) shows only when the folder has a ticket in it. Needs Node.js.
+- Not included: spaces and their colors, tabs, tickets (`.scratch\`), sign-ins, and Herdr's own mods.
 - Recovery: `ctrl-alt-shift-escape` returns to the default layout.

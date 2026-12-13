@@ -1,4 +1,38 @@
 {
+  "look": {
+    "zoom": 1.2000000476837158,
+    "sounds": {
+      "enabled": true
+    },
+    "font_ligatures": false,
+    "terminal_line_height": 1,
+    "terminal_cell_width": 1,
+    "terminal_scroll_speed": 1,
+    "minimum_contrast": 1,
+    "appearance": "light",
+    "font_weight": 400
+  },
+  "view": {
+    "git-term": {
+      "size": {
+        "px": 337.0
+      }
+    },
+    "panel": {
+      "size": {
+        "px": 631.0
+      },
+      "hidden": false
+    },
+    "panel-body": {
+      "active": "issues"
+    },
+    "spaces": {
+      "size": {
+        "weight": 1.385208
+      }
+    }
+  },
   "layout": "main-cx",
   "title": "Herdr Nested",
   "mods": [

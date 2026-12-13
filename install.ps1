@@ -13,7 +13,8 @@
   Parameters   -Target <folder>  Herdr app home (default: $env:HERDR_APP_HOME, else ~\.config\herdr-app)
                -Yes             Skip the confirmation prompts
                -NoTerminal      Do not create the named terminals
-               -NoSwitch        Do not switch to the layout at the end
+               -NoSwitch        Do not switch to the layout at the end (panel sizes are then not applied)
+               -KeepMySettings  Keep this computer's zoom, light/dark, font weight and layout options
   Safe         Nothing is deleted. Anything overwritten is first copied to <home>\.backup\<time>\
                (outside mods\ and layouts\, so Herdr does not treat backups as mods or layouts).
 #>
@@ -22,7 +23,8 @@ param(
   [string]$Target,
   [switch]$Yes,
   [switch]$NoTerminal,
-  [switch]$NoSwitch
+  [switch]$NoSwitch,
+  [switch]$KeepMySettings
 )
 
 $ErrorActionPreference = 'Stop'
@@ -114,16 +116,17 @@ elseif (-not (Test-Path $keysDst)) {
   foreach ($c in $kept) { Say "  KEPT YOUR KEY  $c" Yellow }
 }
 
-# ---- Settings (the layout's saved options) ------------------------------------
-if ($Man.settings -and @($Man.settings.PSObject.Properties).Count -gt 0) {
+# ---- Settings (look and the layout's saved options) -------------------------------
+function SetProp($obj, $name, $value) { $obj | Add-Member -NotePropertyName $name -NotePropertyValue $value -Force }
+if ($KeepMySettings) { Say '  settings.json: left alone (-KeepMySettings)' }
+else {
   $setDst = Join-Path $Target 'settings.json'
   $set = if (Test-Path $setDst) { Backup $setDst 'settings.json'; Get-Content $setDst -Raw -Encoding UTF8 | ConvertFrom-Json } else { [pscustomobject]@{} }
-  if (-not $set.PSObject.Properties['layouts']) { $set | Add-Member -NotePropertyName layouts -NotePropertyValue ([pscustomobject]@{}) }
-  if (-not $set.layouts.PSObject.Properties[$LayoutName]) {
-    $set.layouts | Add-Member -NotePropertyName $LayoutName -NotePropertyValue $Man.settings
-    WriteJson $set $setDst
-    Say "  settings.json: saved options for $LayoutName applied"
-  } else { Say "  settings.json: options for $LayoutName already set, left alone" }
+  foreach ($p in $Man.look.PSObject.Properties) { SetProp $set $p.Name $p.Value }
+  if (-not $set.PSObject.Properties['layouts']) { SetProp $set 'layouts' ([pscustomobject]@{}) }
+  SetProp $set.layouts $LayoutName $Man.settings
+  WriteJson $set $setDst
+  Say "  settings.json: applied $(($Man.look.PSObject.Properties.Name) -join ', ') and the $LayoutName options"
 }
 
 # ---- Notes for agents (only if the target has none) ----------------------------
@@ -161,7 +164,24 @@ if (Get-Command herdr-app -ErrorAction SilentlyContinue) {
     $res = if ($ok) { 'passed' } else { 'FAILED: ' + (($lines | Select-Object -Last 2) -join ' ') }
     Say "  check $($m.Name): $res" $(if ($ok) { 'Gray' } else { 'Yellow' })
   }
-  if (-not $NoSwitch -and (Ask "Switch to the $LayoutName layout now?")) { & herdr-app do layout.switch --name $LayoutName | Out-Null; Say "  switched to $LayoutName" }
+  if (-not $NoSwitch -and (Ask "Switch to the $LayoutName layout now?")) { & herdr-app do layout.switch --name $LayoutName | Out-Null; Say "  switched to $LayoutName"
+    # Panel open/closed, sizes and tab, through commands: Herdr owns layouts\.state.
+    Start-Sleep -Seconds 2
+    foreach ($n in $Man.view.PSObject.Properties) {
+      $id = $n.Name; $v = $n.Value
+      $calls = @()
+      if ($v.PSObject.Properties['hidden']) { $calls += , @($(if ($v.hidden) { 'layout.hide' } else { 'layout.show' }), '--id', $id) }
+      if ($v.PSObject.Properties['size']) { foreach ($u in $v.size.PSObject.Properties) { $calls += , @('layout.resize', '--id', $id, "--$($u.Name)", "$($u.Value)") } }
+      if ($v.PSObject.Properties['active']) { $calls += , @('layout.select', '--stack', $id, '--child', $v.active) }
+      foreach ($c in $calls) {
+        $ErrorActionPreference = 'Continue'
+        $out = & herdr-app do @c 2>&1 | ForEach-Object { "$_" }
+        if ($LASTEXITCODE -ne 0) { Say "  WARN: $($c -join ' '): $($out -join ' ')" Yellow }
+        $ErrorActionPreference = 'Stop'
+      }
+    }
+    Say '  panel sizes applied'
+  }
 }
 
 Say "Done. Backups (if any): $Backup" Green
