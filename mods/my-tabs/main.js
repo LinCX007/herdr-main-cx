@@ -287,7 +287,7 @@ export default class Tabs extends View {
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
       const owner = c.space ?? space;
-      const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
+      const tab = h_flex().id(`tab-${c.id}`).relative().h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
         .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium()
           .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18)))))
         .tooltip(`${owner?.name ?? "?"} · ${name}`)
@@ -323,6 +323,8 @@ export default class Tabs extends View {
         .when(c.active && !squeeze, el => el.child(div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
           .accessibility_label("Close tab").tooltip("Close tab")
           .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); safeCloseTab(c.id); }).child(svg("mods/pane/close.svg").size(12))))
+        // The underline marks the active tab.
+        .when(c.active, el => el.child(div().absolute().bottom(3).left(squeeze ? 4 : 13).right(squeeze ? 4 : 13).h(2).bg(sheetInk ?? t.accent)))
         .when(Boolean(c.space), el => el
           .child(div().id(`unpin-${c.id}`).flex_none().text_color(t.dim).hover(s => s.text_color(t.foreground))
             .accessibility_label("Remove from bar").tooltip("Remove from bar")
