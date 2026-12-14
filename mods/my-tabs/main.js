@@ -51,7 +51,7 @@ function spaceBadge(t, sp) {
   const name = sp?.name ?? "?";
   const fill = spaceFill(t, sp?.id);
   const custom = !Object.values(STRONG).includes(fill) && /^#[0-9a-f]{6}$/i.test(fill);
-  return div().flex_none().size(16).rounded(4).bg(fill).flex().items_center().justify_center().text_size(10).font_bold()
+  return div().flex_none().size(16).rounded(4).bg(fill).flex().items_center().justify_center().text_size(10).line_height("16px").font_bold()
     .text_color(custom ? inkOn(fill) : "#ffffff").child([...name][0]?.toUpperCase() ?? "?");
 }
 
@@ -287,7 +287,7 @@ export default class Tabs extends View {
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
       const owner = c.space ?? space;
-      const tab = h_flex().id(`tab-${c.id}`).relative().h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
+      const tab = h_flex().id(`tab-${c.id}`).relative().h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(4).rounded_t(9).items_center().flex_none().text_size(12.5)
         .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium()
           .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18)))))
         .tooltip(`${owner?.name ?? "?"} · ${name}`)
@@ -313,7 +313,6 @@ export default class Tabs extends View {
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: c.space?.id ?? space.id } } }); })
         .child(spaceBadge(t, owner))
-        .when(!squeeze, el => el.child(div().flex_none().text_color(t.dim).child("-")))
         .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
         .child(div().min_w(0).max_w(170).truncate().child(name))
@@ -324,7 +323,12 @@ export default class Tabs extends View {
           .accessibility_label("Close tab").tooltip("Close tab")
           .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); safeCloseTab(c.id); }).child(svg("mods/pane/close.svg").size(12))))
         // The underline marks the active tab.
-        .when(c.active, el => el.child(div().absolute().bottom(3).left(squeeze ? 4 : 13).right(squeeze ? 4 : 13).h(2).bg(sheetInk ?? t.accent)))
+        // Stacked translucent layers fake a glow: gpui shadows can't be colored.
+        .when(c.active, el => {
+          const glow = sheetInk ?? t.accent, x = squeeze ? 4 : 13;
+          const layer = (grow, h, bottom, alpha) => div().absolute().bottom(bottom).left(x - grow).right(x - grow).h(h).rounded(h / 2).bg(glow).opacity(alpha);
+          return el.child(layer(6, 6, 0.5, 0.07)).child(layer(3, 4, 1.5, 0.16)).child(div().absolute().bottom(3).left(x).right(x).h(1).rounded(1).bg(glow));
+        })
         .when(Boolean(c.space), el => el
           .child(div().id(`unpin-${c.id}`).flex_none().text_color(t.dim).hover(s => s.text_color(t.foreground))
             .accessibility_label("Remove from bar").tooltip("Remove from bar")

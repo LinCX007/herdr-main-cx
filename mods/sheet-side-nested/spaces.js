@@ -79,7 +79,7 @@ const luminance = hex => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 const letterMark = (name, fill, size, text) => h_flex().size(size).flex_none().rounded(5).bg(fill)
-  .items_center().justify_center().text_size(text).font_bold()
+  .items_center().justify_center().text_size(text).line_height(`${size}px`).font_bold()
   // White on the strong colors; on a custom color, whichever of white or near-black reads better.
   .text_color(/^#[0-9a-f]{6}$/i.test(fill) && !Object.values(STRONG).includes(fill) && luminance(fill) > 0.18 ? "#1b1b1b" : "#ffffff")
   .child(EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? "?"));
@@ -512,7 +512,7 @@ export class SpaceList {
       .on_mouse_move((_e, cx) => this.aimAt(`folder:${f.id}`, f, cx))
       .on_mouse_up("left", (_e, cx) => this.release(f, cx))
       .on_mouse_down("right", () => openFolderMenu(f))
-      .child(svg("mods/workspace-chrome/folder.svg").size(13).flex_none().text_color(f.folded ? t.muted : t.dim))
+      .child(svg("mods/workspace-chrome/folder.svg").size(15).flex_none().text_color(f.folded ? t.muted : t.dim))
       .when(Boolean(urgent), el => el.child(div().absolute().right(5).text_color(tone(t, urgent)).child(glyph(urgent)))));
     return h_flex().id(`folder-${f.id}`).relative().h(28).flex_none().px(8).gap(9).items_center().rounded(7)
       .text_color(active ? t.foreground : t.muted)
@@ -522,7 +522,7 @@ export class SpaceList {
       .on_mouse_up("left", (_e, cx) => this.release(f, cx))
       .on_mouse_down("right", () => openFolderMenu(f))
       .child(h_flex().size(18).flex_none().items_center().justify_center()
-        .child(svg("mods/workspace-chrome/folder.svg").size(14).flex_none().text_color(active ? t.muted : t.dim)))
+        .child(svg("mods/workspace-chrome/folder.svg").size(16).flex_none().text_color(active ? t.muted : t.dim)))
       .child(div().flex_1().min_w(0).truncate().font_medium().child(f.name))
       .when(Boolean(urgent), el => el.child(div().flex_none().text_color(tone(t, urgent)).child(glyph(urgent))))
       .when(f.folded && inside.length > 0, el => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(String(inside.length))))
@@ -730,7 +730,7 @@ export class SpaceList {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
+          .when(!tree && letters, el => el.child(letterMark(w.name, fill, 16, 9.5)))
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
@@ -755,7 +755,7 @@ export class SpaceList {
       .on_mouse_down("right", () => this.menu(w))
       .tooltip(w.name)
       // The same mark as the open list (the color dot a size up), so a folded space is still recognised.
-      .child(lettersOn() ? letterMark(w.name, fill, 18, 10.5)
+      .child(lettersOn() ? letterMark(w.name, fill, 16, 9.5)
         : emoji ? div().text_size(14).child(emoji)
         : div().size(12).rounded(4).bg(fill).opacity(w.active ? 1 : 0.75))
       .child(div().absolute().right(2).text_size(10).text_color(tone(t, w.status)).child(glyph(w.status))));
