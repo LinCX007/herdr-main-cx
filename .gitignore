@@ -17,6 +17,7 @@
 !/layouts/main-cx.json
 /mods/*
 !/mods/agent-menu/
+!/mods/agent-resume/
 !/mods/agent-usage/
 !/mods/back-and-forward/
 !/mods/better-config/

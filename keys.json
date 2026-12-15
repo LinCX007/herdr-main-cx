@@ -67,6 +67,7 @@
     "shift-f4": "project-search.prev",
     "alt-q": "mod.open:quick-actions",
     "alt-shift-u": "mod.open:agent-usage",
+    "alt-shift-r": "mod.open:agent-resume",
     "ctrl-shift-h": "hide-names.toggle",
     "alt-shift-left": "back-and-forward.back",
     "alt-shift-right": "back-and-forward.forward",

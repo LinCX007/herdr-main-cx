@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Resume Agents",
+  "overlay": { "kind": "dialog", "width": 560 },
+  "palette": [
+    { "title": "Resume Claude sessions", "command": "mod.open", "args": { "name": "agent-resume" }, "group": "Agents", "words": "resume restart reboot claude session continue" }
+  ]
+}
