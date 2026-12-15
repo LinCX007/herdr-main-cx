@@ -11,10 +11,13 @@
 !/keys.json
 !/settings.json
 !/layouts/
+!/assets/
 !/mods/
 !/sync/
 /layouts/*
 !/layouts/main-cx.json
+/assets/*
+!/assets/agent-resume-summary.md
 /mods/*
 !/mods/agent-menu/
 !/mods/agent-resume/
