@@ -236,14 +236,6 @@
             {
               "id": "sidebar-tabs",
               "type": "column",
-              "size": {
-                "weight": 1
-              },
-              "min": 90,
-              "divider": {
-                "width": 1,
-                "color": "border"
-              },
               "children": [
                 {
                   "id": "spaces",
@@ -255,7 +247,7 @@
                     }
                   },
                   "size": {
-                    "weight": 1
+                    "weight": 1.3103998899459839
                   }
                 },
                 {
@@ -271,7 +263,15 @@
                     "weight": 1
                   }
                 }
-              ]
+              ],
+              "size": {
+                "weight": 1
+              },
+              "min": 90,
+              "divider": {
+                "width": 1,
+                "color": "border"
+              }
             }
           ],
           "divider": {
@@ -296,7 +296,7 @@
         }
       ],
       "size": {
-        "px": 268
+        "px": 209
       },
       "min": 44,
       "max": 480,
@@ -342,27 +342,26 @@
                     "pane": {
                       "header": {
                         "content": {
-                          "mod": "my-pane"
+                          "mod": "pane"
                         },
-                        "height": 32,
-                        "program_background": true
+                        "reveal": "always",
+                        "height": 30,
+                        "position": "top"
                       },
                       "background": "background",
                       "border": {
                         "width": 1,
-                        "color": "background"
+                        "color": "border"
                       },
                       "focus": {
                         "width": 1,
-                        "color": "accent"
+                        "color": "#2f8f55"
                       },
-                      "focus_lone": false,
-                      "veil": 0.15000000596046448,
-                      "gap": 1,
+                      "radius": 10,
+                      "gap": 8,
                       "lone": true
                     }
-                  },
-                  "background": "border"
+                  }
                 },
                 {
                   "id": "panel",
@@ -376,7 +375,7 @@
                           "id": "files",
                           "type": "block",
                           "content": {
-                            "mod": "my-files",
+                            "mod": "file-explorer",
                             "props": {
                               "bare": true
                             }
@@ -395,9 +394,19 @@
                           "content": {
                             "mod": "tickets"
                           }
+                        },
+                        {
+                          "id": "prompts",
+                          "type": "block",
+                          "content": {
+                            "mod": "prompts",
+                            "props": {
+                              "panel": true
+                            }
+                          }
                         }
                       ],
-                      "active": "files"
+                      "active": "issues"
                     },
                     {
                       "id": "git-term",
@@ -406,17 +415,16 @@
                         "terminal": "git"
                       },
                       "size": {
-                        "px": 293
+                        "px": 191
                       },
                       "min": 120
                     }
                   ],
                   "size": {
-                    "px": 368
+                    "px": 560
                   },
                   "min": 280,
                   "max": 900,
-                  "hidden": true,
                   "padding": [
                     1,
                     0
@@ -451,14 +459,17 @@
               }
             }
           ],
+          "padding": 8,
           "resizable": false
         },
         {
-          "id": "work-bottom",
-          "type": "row",
-          "children": [],
+          "id": "status",
+          "type": "block",
+          "content": {
+            "mod": "workspace-status"
+          },
           "size": {
-            "px": 8
+            "px": 28
           }
         }
       ],
@@ -467,6 +478,10 @@
   ],
   "title": "Herdr Nested",
   "background": "chrome",
+  "theme": {
+    "light": "paper",
+    "dark": "ink"
+  },
   "terminal_padding": [
     6,
     18
