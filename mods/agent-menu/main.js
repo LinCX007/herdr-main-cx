@@ -10,7 +10,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, props, closeOverlay, notify, theme, agents, terminals, panes, spaces } from "herdr";
+import { run, props, closeOverlay, openOverlay, notify, theme, agents, terminals, panes, spaces } from "herdr";
 
 // An error counts as blocked, as in the sidebar.
 const urgent = (s) => (s === "error" ? "blocked" : s);
@@ -53,7 +53,14 @@ function describe(address) {
     spaceName: agent?.space_name ?? null,
     lastInSpace,
     pane: agent?.pane ?? null,
-    name: agent?.tab_name || self?.name || self?.template || self?.program?.name || address,
+    // An unnamed tab is just its number ("2"); say which agent it is instead, as the sidebar does.
+    name: (() => {
+      const tab = agent?.tab_name;
+      const who = self?.program?.name || self?.name || self?.template || address;
+      const label = tab && !/^\d+$/.test(tab) ? tab : who;
+      const sp = agent?.space_name;
+      return sp && !label.includes(sp) ? `${label} (${sp})` : label;
+    })(),
     notIdle,
     subs: family.length - (self ? 1 : 0),
   };
@@ -66,7 +73,7 @@ export default class AgentMenu extends View {
   }
 
   // Step 1 (popup): check the agent is Idle, then ask. Nothing is closed here.
-  close() {
+  askClose() {
     const p = props();
     const { name, notIdle, subs, lastInSpace } = describe(p?.terminal);
     closeOverlay(p?.overlay);
@@ -168,13 +175,13 @@ export default class AgentMenu extends View {
       .bg(t.popover)
       .text_size(12)
       .on_key_down((e, cx) => {
-        if (e.key === "enter") this.close();
+        if (e.key === "enter") this.askClose();
         else if (e.key === "escape") closeOverlay(props()?.overlay);
         else return;
         cx.stop_propagation();
       })
       .gap(2)
-      .child(this.item("close-agent", "mods/workspace-chrome/x.svg", "Close", () => this.close(), true))
+      .child(this.item("close-agent", "mods/workspace-chrome/x.svg", "Close", () => this.askClose(), true))
     ;
   }
 }
