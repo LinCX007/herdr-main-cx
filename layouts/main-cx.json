@@ -296,7 +296,7 @@
         }
       ],
       "size": {
-        "px": 209
+        "px": 247
       },
       "min": 44,
       "max": 480,
@@ -465,6 +465,7 @@
         {
           "id": "status",
           "type": "block",
+          "hidden": true,
           "content": {
             "mod": "workspace-status"
           },
