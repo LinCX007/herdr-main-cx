@@ -247,7 +247,7 @@
                     }
                   },
                   "size": {
-                    "weight": 1.3103998899459839
+                    "weight": 1.6579430103302002
                   }
                 },
                 {
@@ -260,7 +260,7 @@
                     }
                   },
                   "size": {
-                    "weight": 1
+                    "weight": 0.652457058429718
                   }
                 }
               ],
@@ -406,7 +406,7 @@
                           }
                         }
                       ],
-                      "active": "issues"
+                      "active": "prompts"
                     },
                     {
                       "id": "git-term",
@@ -465,13 +465,13 @@
         {
           "id": "status",
           "type": "block",
-          "hidden": true,
           "content": {
             "mod": "workspace-status"
           },
           "size": {
             "px": 28
-          }
+          },
+          "hidden": true
         }
       ],
       "resizable": false

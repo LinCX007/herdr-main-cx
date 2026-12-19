@@ -72,20 +72,9 @@ function lead(tab, all) {
   return mine.find((p) => p.program?.agent) ?? mine.find((p) => p.focused) ?? mine[0];
 }
 
-function title(tab, l) {
-  const prog = l?.program?.name;
-  const live = clean(l?.title);
-  // clean() would strip a path's leading ~ or /: test the title with only its status glyph gone.
-  const path = /^[~/]|^[A-Za-z]:\\/.test((l?.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
-  const telling =
-    live &&
-    live !== (l?.terminal ?? l?.address) &&
-    live !== prog &&
-    !path &&
-    !live.includes("@") &&
-    live.toLowerCase() !== l?.program?.key;
-  // A tab nobody named takes the agent's own title, as Herdr's tab bar does.
-  return (tab.name === prog || !tab.named) && telling ? live : tab.name;
+function title(tab) {
+  // The tab's name, as the tab bar shows it; never the agent session's own title.
+  return tab.name;
 }
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
@@ -311,7 +300,7 @@ export class Agents {
   agentMenu(address) {
     return (_e, cx) => {
       cx.stop_propagation();
-      openOverlay({ mod: "agent-menu", kind: "popup", at: "pointer", width: 160, height: 42, props: { terminal: address } });
+      openOverlay({ mod: "agent-menu", kind: "popup", at: "pointer", width: 160, height: 68, props: { terminal: address } });
     };
   }
 
@@ -817,7 +806,7 @@ export class Agents {
   // Either falls back to the other. The icon says which agent it is.
   rowName(a, label) {
     const tab = a.tab_name || label;
-    return this.nameBy === "title" ? clean(a.title) || tab : tab;
+    return tab;
   }
 
   // The row's name, then quietly its space; nested under its space's row, its program.

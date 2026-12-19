@@ -355,12 +355,12 @@ export default class Tabs extends View {
       const lead = allPanes.find(p => p.tab === c.id && p.program?.agent) ?? allPanes.find(p => p.tab === c.id);
       const program = lead?.program;
       const name = label(c, lead);
-      const programSheet = c.active && sheetColor;
-      const ink = c.active ? sheetInk ?? t.foreground : t.muted;
+      const programSheet = false;
+      const ink = c.active ? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
       const owner = c.space ?? space;
-      const tab = h_flex().id(`tab-${c.id}`).relative().h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(4).rounded_t(9).items_center().flex_none().text_size(12.5)
-        .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium()
+      const tab = h_flex().id(`tab-${c.id}`).relative().h(29).px(squeeze ? 4 : 10).gap(4).rounded(7).border(1).border_color("#00000000").items_center().flex_none().text_size(12.5)
+        .when(c.active, el => el.bg(t.raised).border_color(t.border).font_medium()
           .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18)))))
         .tooltip(`${owner?.name ?? "?"} · ${name}`)
         .when(!programSheet, el => el.hover(s => s.bg(t.hover)))
@@ -383,7 +383,7 @@ export default class Tabs extends View {
             run("tab.select", { id: c.id });
           } else run("tab.select", { id: c.id });
         })
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: c.space?.id ?? space.id } } }); })
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "my-tabs-menu", kind: "popup", width: 230, props: { target: { id: c.id, space: c.space?.id ?? space.id, bar: shown.map(s => ({ id: s.id, space: s.space?.id ?? space.id })) } } }); })
         .child(spaceBadge(t, owner))
         .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
@@ -405,29 +405,26 @@ export default class Tabs extends View {
             if (next.space) run("space.select", { id: next.space.id });
             run("tab.select", { id: next.id });
           }).child(svg("mods/pane/close.svg").size(12))))
-        // The underline marks the active tab.
-        // Stacked translucent layers fake a glow: gpui shadows can't be colored.
+        // The active tab's own bottom border line lights up in the space color, with a soft glow around it.
+        // Stacked translucent layers fake the glow: gpui shadows can't be colored.
         .when(c.active, el => {
-          // The same color as the space badge on this tab.
-          const glow = spaceFill(t, owner?.id), x = squeeze ? 4 : 13;
-          const layer = (grow, h, bottom, alpha) => div().absolute().bottom(bottom).left(x - grow).right(x - grow).h(h).rounded(h / 2).bg(glow).opacity(alpha);
-          return el.child(layer(6, 6, 0.5, 0.07)).child(layer(3, 4, 1.5, 0.16)).child(div().absolute().bottom(3).left(x).right(x).h(1).rounded(1).bg(glow));
+          const glow = spaceFill(t, owner?.id), x = 7;
+          // bottom(-1) puts the line on the 1px border row; the inset keeps it on the straight part of the edge.
+          const layer = (h, bottom, alpha, inset) => div().absolute().bottom(bottom).left(x - inset).right(x - inset).h(h).rounded(h / 2).bg(glow).opacity(alpha);
+          return el.child(layer(7, -4, 0.06, 4)).child(layer(5, -3, 0.14, 2)).child(layer(1, -1, 1, 0));
         })
         .when(Boolean(c.space), el => el
           .child(div().id(`unpin-${c.id}`).flex_none().text_color(t.dim).hover(s => s.text_color(t.foreground))
             .accessibility_label("Remove from bar").tooltip("Remove from bar")
             .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); setShared("carried_tabs", carriedIds.filter(id => id !== c.id)); }).child(svg("mods/pane/close.svg").size(12))));
-      return h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
-        .when(c.active && !compact, el => el.px(9))
+      return h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_center().flex_none().px(2)
         // A rename or status dot on this or an earlier tab can push the active one out.
         .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
-        .child(tab)
-        .when(c.active && !compact, el => el.child(foot("left").left(0)))
-        .when(c.active && !compact, el => el.child(foot("right").right(0)));
+        .child(tab);
     };
     const panel = findNode(root, "panel"), body = findNode(root, "panel-body");
     this.syncPanel(space, panel, body, enabled, cx);
-    const toolButton = (id, label, icon, on, click, tip) => h_flex().id(id).h(28).px(9).gap(6).flex_none().items_center().rounded(7)
+    const toolButton = (id, label, icon, on, click, tip) => h_flex().id(id).h(28).px(6).gap(5).flex_none().items_center().rounded(7)
       .accessibility_label(label).when(Boolean(tip) || !panelLabels, el => el.tooltip(tip ?? label))
       .text_size(12.5).when(on, el => el.bg(t.selected)).text_color(on ? t.foreground : t.muted)
       .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
@@ -461,12 +458,12 @@ export default class Tabs extends View {
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "my-new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
-        .child(button("toggle-panel", svg("mods/workspace-chrome/panel-right.svg").size(15), "Fold panel (Alt+B)", (_e, cx) => this.togglePanel(cx)).mr(4))
+        .child(button("toggle-panel", svg("mods/workspace-chrome/panel-right.svg").size(15), "Fold panel (Alt+B)", (_e, cx) => this.togglePanel(cx)).mr(2))
         .when(panelIcons && editor, el => el.child(toolButton("toggle-editor", "Editor", "mods/workspace-chrome/square-pen.svg", editorOpen,
-          () => this.editorAction(selected, "toggle-editor"), editorOpen ? "Close this tab’s file editor" : "Open this tab’s file editor").mr(4)))
+          () => this.editorAction(selected, "toggle-editor"), editorOpen ? "Close this tab’s file editor" : "Open this tab’s file editor").mr(0)))
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Git", "mods/changes/changes.svg")))
-        .when(panelIcons && enabled.includes("issues"), el => el.child(panelButton("issues", "Issues", "mods/branch-issue/icons/issue.svg")))
+        .when(panelIcons && enabled.includes("issues"), el => el.child(panelButton("issues", "Work", "mods/branch-issue/icons/issue.svg")))
         .when(panelIcons && enabled.includes("prompts"), el => el.child(panelButton("prompts", "Prompts", "mods/prompts/prompts.svg")))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))

@@ -6,7 +6,7 @@
 import { div, svg } from "gpui-kit";
 import { NestedAgents } from "./nested.js";
 import * as model from "./model.js";
-import { change, openFolderMenu, newSpaceIn, pendingFolder, clearPending } from "./folders.js";
+import { change, openFolderMenu, newSpaceIn, newSpacePicked, pendingFolder, clearPending } from "./folders.js";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 
@@ -356,7 +356,7 @@ export class SpaceList {
   menu(w) {
     const m = model.load();
     const extra = model.foldersOn(m, model.machineOf(w.id)).length + 2;
-    openOverlay({ mod: "sheet-side-nested", kind: "popup", width: 216, height: Math.min(260 + 31 * extra, 520), props: { menu: "space", space: w.id } });
+    openOverlay({ mod: "sheet-side-nested", kind: "popup", width: 216, height: Math.min(291 + 31 * extra, 520), props: { menu: "space", space: w.id } });
   }
 
   orderingDue(now, ms) {
@@ -514,7 +514,7 @@ export class SpaceList {
       .on_mouse_down("right", () => openFolderMenu(f))
       .child(svg("mods/workspace-chrome/folder.svg").size(15).flex_none().text_color(f.folded ? t.muted : t.dim))
       .when(Boolean(urgent), el => el.child(div().absolute().right(5).text_color(tone(t, urgent)).child(glyph(urgent)))));
-    return h_flex().id(`folder-${f.id}`).relative().h(28).flex_none().px(8).gap(9).items_center().rounded(7)
+    return h_flex().id(`folder-${f.id}`).relative().h(26).flex_none().px(8).gap(9).items_center().rounded(7)
       .text_color(active ? t.foreground : t.muted)
       .when(aimed, el => el.bg(t.selected)).when(!aimed, el => el.hover(s => s.bg(t.hover)))
       .on_click(toggle)
@@ -566,7 +566,7 @@ export class SpaceList {
     const fromIndex = this.pressed === null ? -1 : sp.findIndex(s => s.id === this.pressed);
     const draw = r => {
       const fill = markFill(t, colors[r.w.id]);
-      return collapsed ? this.compact(r, t, fill) : this.nested.block(t, r.w.id, this.row(r, t, fill, fromIndex, sp));
+      return collapsed ? this.compact(r, t, fill) : this.nested.block(t, r.w.id, this.row(r, t, fill, fromIndex, sp), fill);
     };
     // Where the active space's row lands among the children this returns: the list scrolls by its direct
     // children, and machine headers, login notes and loading rows count too.
@@ -624,12 +624,12 @@ export class SpaceList {
               .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
               .child(repair?.busy ? "Connecting…" : "Connect"))))
           .when(connected, el => el.child(div().id(`machine-add-${m ?? "local"}`).flex_none().px(4).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
-            .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child("+")))
+            .on_click((_e, cx) => { cx.stop_propagation(); newSpacePicked(m); }).child("+")))
           .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
           .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()));
       const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(7)
         .text_size(12).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
-        .on_click(() => run("space.new", { machine: m ?? "" }))
+        .on_click(() => newSpacePicked(m))
         .when(collapsed, el => el.w(RAIL_CELL).rounded(6).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
           .child(h_flex().size(18).rounded(5).border_1().border_color(t.dim).items_center().justify_center()
             .child(svg("mods/workspace-chrome/plus.svg").size(10))))
@@ -690,7 +690,7 @@ export class SpaceList {
       .relative()
       .id(`space-${w.id}`)
       .px(8)
-      .h(tree ? 28 : 30)
+      .h(tree ? 24 : 26)
       .flex_none()
       .justify_center()
       .rounded(7)
@@ -734,7 +734,7 @@ export class SpaceList {
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .child(div().flex_1())
           .child(this.nested.toggle(t, w.id)),
       );
   }

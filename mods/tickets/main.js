@@ -3,6 +3,8 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState } from "gpui-base";
 import { spaces, panes, agents, focused, layout, theme, exec, appHome, run, shared, setShared, props, openOverlay, closeOverlay, notify, checking, window } from "herdr";
+import { Viewer } from "./viewer.js";
+import { GithubIssues, sortMenu, copyPopup } from "./github.js";
 
 const GROUPS = [
   ["review", "🔍", "In review"], ["working", "🔨", "In progress"], ["you", "🙋", "Needs you"],
@@ -50,7 +52,12 @@ const icon = (name, size = 14) => svg(`mods/tickets/icons/${name}.svg`).size(siz
 
 export default class Tickets extends View {
   init(_props, cx) {
-    // The same mod draws the right-click menu, as a popup.
+    // The same mod draws its overlays: the right-click menu, and the issue dialog and the
+    // sort and copy popups of the GitHub Issues view.
+    const { issue, overlay, sortMenu: sorting, copyMenu: copying } = props() ?? {};
+    if (issue) { this.viewer = new Viewer(issue, overlay, cx); return; }
+    if (sorting) { this.sorting = overlay; return; }
+    if (copying) { this.copying = { ...copying, overlay }; return; }
     this.menu = props()?.menu;
     if (this.menu) {
       this.handle = cx.focus_handle();
@@ -59,6 +66,9 @@ export default class Tickets extends View {
     }
     this.closed = new Set(["done"]);
     this.token = 0;
+    // Tickets: local files and status groups. Issues: the repo's GitHub issues browser.
+    this.view = localStorage.getItem("view") === "issues" ? "issues" : "tickets";
+    this.gh = new GithubIssues(cx, () => this.view === "issues" && window()?.visible !== false && shown(layout()));
     this.input = InputState.new({ placeholder: "New ticket, press Enter to add" });
     this.input.on("submit", (_e, cx) => this.add(cx));
     if (checking()) return;
@@ -66,8 +76,18 @@ export default class Tickets extends View {
     this.poll(cx);
   }
 
+  setView(view, cx) {
+    if (view === this.view) return;
+    this.view = view;
+    localStorage.setItem("view", view);
+    if (view === "issues") this.gh.activate(cx);
+    else this.refresh(cx);
+    cx.notify();
+  }
+
   poll(cx) {
     if (window()?.visible === false || !shown(layout())) return;
+    if (this.view === "issues") return;
     const space = activeSpace();
     if (!space) return;
     const moved = space.folder !== this.folder || space.machine !== this.machine;
@@ -326,9 +346,20 @@ export default class Tickets extends View {
     return div().flex_none().p(8).text_size(12).whitespace_normal().text_color(error ? t.ansi1 : t.dim).child(text);
   }
 
-  render() {
+  segment(id, label, on, t, onClick) {
+    return div().id(id).h(24).px(9).flex().items_center().rounded(6).text_size(12).cursor_pointer()
+      .bg(on ? t.selected : t.background).text_color(on ? t.foreground : t.muted).when(on, (e) => e.font_semibold())
+      .hover((s) => s.bg(on ? t.selected : t.hover)).on_click(onClick).child(label);
+  }
+
+  render(cx) {
+    if (this.viewer) return this.viewer.render(cx);
+    const t0 = theme();
+    if (this.sorting) return sortMenu(t0, this.sorting);
+    if (this.copying) return copyPopup(t0, this.copying);
     if (this.menu) return this.renderMenu();
-    const t = theme();
+    const t = t0;
+    const issues = this.view === "issues";
     const name = this.data?.repo ?? (this.data?.root ?? this.folder ?? "").split(/[\\/]/).pop();
     const root = v_flex()
       .id("tickets-root")
@@ -350,7 +381,10 @@ export default class Tickets extends View {
         .items_center()
         .border_b(1)
         .border_color(t.border)
-        .child(div().flex_1().min_w(0).truncate().child(name || "Tickets"))
+        .child(div().flex_1().min_w(0).truncate().child((issues ? this.gh.repo : name) || "Work"))
+        .child(h_flex().flex_none().p(2).gap(2).rounded(8).border_1().border_color(t.border)
+          .child(this.segment("view-tickets", "Workflow", !issues, t, (_e, cx) => this.setView("tickets", cx)))
+          .child(this.segment("view-issues", "GitHub", issues, t, (_e, cx) => this.setView("issues", cx))))
         .child(div()
           .id("tickets-refresh")
           .flex_none()
@@ -359,10 +393,12 @@ export default class Tickets extends View {
           .accessibility_label("Refresh")
           .tooltip("Refresh")
           .on_click((_e, cx) => {
+            if (issues) { this.gh.refresh(cx); cx.notify(); return; }
             this.failed = null;
             this.refresh(cx);
           })
-          .child(this.loading || this.writing ? icon("refresh", 15).spin(900) : icon("refresh", 15))));
+          .child((issues ? this.gh.syncing : this.loading || this.writing) ? icon("refresh", 15).spin(900) : icon("refresh", 15))));
+    if (issues) return root.child(this.gh.render(cx));
     if (this.machine) return root.child(this.message("Folders on remote machines are not supported yet."));
     root.child(h_flex()
       .flex_none()

@@ -1,0 +1,14 @@
+import assert from "node:assert";
+import { parse, addPrompt } from "./parse.js";
+const src = "### Code-Review\n- Start a reviewer.\n### Code-Build\nOpen a worktree.";
+let p = parse(src);
+assert.deepEqual(p.groups.map((g) => [g.title, g.items.map((i) => i.text)]), [["Code-Review", ["Start a reviewer."]], ["Code-Build", ["Open a worktree."]]]);
+let out = addPrompt(src, "Code-Review", "Second\nline two");
+assert.equal(out, "### Code-Review\n- Start a reviewer.\n- Second\n  line two\n### Code-Build\nOpen a worktree.");
+assert.deepEqual(parse(out).groups[0].items.map((i) => i.text), ["Start a reviewer.", "Second\nline two"]);
+out = addPrompt(src, "Docs", "Write it");
+assert.equal(out, src + "\n\n### Docs\n- Write it\n");
+assert.deepEqual(parse(addPrompt(src, "Code-Build", "B2")).groups[1].items.map((i) => i.text), ["Open a worktree.", "B2"]);
+assert.equal(addPrompt("# T\r\n- a\r\n", "T", "b"), "# T\r\n- a\r\n- b\r\n");
+assert.equal(parse("## X\n```\n# not header\n```\n").groups.length, 1);
+console.log("ok");

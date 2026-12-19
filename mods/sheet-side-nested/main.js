@@ -5,7 +5,7 @@ import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import Naming from "./naming.js";
-import { naming } from "./folders.js";
+import { naming, newSpacePicked } from "./folders.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
@@ -124,7 +124,7 @@ export default class SheetSide extends View {
             const on = allSpaces.find(s => s.active)?.machine ?? null;
             naming({ title: on ? `New folder on ${on}` : "New folder", on });
           })))
-          .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new")))))
+          .child(this.button(t, "sheet-new-space", "plus", "New space", () => newSpacePicked(allSpaces.find(s => s.active)?.machine ?? null)))))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_size_change((_size, cx) => {

@@ -3,7 +3,7 @@ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
 import * as model from "./model.js";
-import { naming, change, newSpaceIn } from "./folders.js";
+import { naming, change, newSpaceIn, newSpacePicked } from "./folders.js";
 
 export function formatShortcut(keys, mac) {
   const labels = mac
@@ -53,7 +53,8 @@ export function formatShortcut(keys, mac) {
 }
 
 export function icon(name, size) {
-  return svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
+  const own = name === "circle-minus" ? "sheet-side-nested" : "workspace-chrome";
+  return svg(`mods/${own}/${name}.svg`).size(size).flex_none();
 }
 
 export class SidebarMenu {
@@ -103,7 +104,7 @@ export class SidebarMenu {
         action: () => {
           close();
           if (space) run("space.select", { id: space.id });
-          else run("space.new", { machine: name ?? "" });
+          else newSpacePicked(name);
         },
       })),
       { label: "Add machine", icon: "plus", action: () => { close(); run("mod.open", { name: "machine-add" }); } },
@@ -124,8 +125,11 @@ export class SidebarMenu {
         ...(action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }),
         props: { space: id, action } });
     } });
+    const space = spaces().find(s => s.id === id);
+    const folder = space && place(space, panes());
     return [
       command("Rename", "square-pen", "space.rename"),
+      ...(folder ? [{ label: "Copy path", icon: "files", action: cx => { cx.write_to_clipboard(folder); closeOverlay(props().overlay); } }] : []),
       ...(this.git ? [worktree("New worktree", "new"), worktree("Open worktree", "open")] : []),
       ...(this.git === "linked" ? [worktree("Remove worktree", "remove")] : []),
       { label: "Color", icon: "circle-check", action: () => { this.colors = !this.colors; this.colorAt = -1; } },
@@ -143,7 +147,7 @@ export class SidebarMenu {
     return [
       ...model.foldersOn(m, model.machineOf(id)).filter(f => f.id !== at?.id)
         .map(f => ({ label: `Move to ${f.name}`, icon: "folder", action: move({ folder: f.id, start: true }) })),
-      ...(at ? [{ label: "Out of folder", icon: "minus", action: move({ folder: null, after: at.id }) }] : []),
+      ...(at ? [{ label: "Out of folder", icon: "circle-minus", action: move({ folder: null, after: at.id }) }] : []),
       { label: "New folder…", icon: "folder-plus", action: () => { close(); naming({ title: "New folder", around: id }); } },
     ];
   }
@@ -184,7 +188,7 @@ export class SidebarMenu {
             : (this.colorAt + (e.key === "right" ? 1 : count - 1)) % count;
         } else if (e.key === "enter") {
           if (this.colors && this.colorAt >= 0) this.chooseColor(PALETTE[this.colorAt][0]);
-          else menu[this.at]?.action();
+          else menu[this.at]?.action(cx);
         } else return;
         cx.stop_propagation();
         cx.notify();
@@ -195,7 +199,7 @@ export class SidebarMenu {
           .text_color(t.foreground).when(i === this.at, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
           .on_click((_e, cx) => {
             this.at = i;
-            item.action();
+            item.action(cx);
             cx.notify();
           })
           .child(icon(item.icon, 14).text_color(t.muted))

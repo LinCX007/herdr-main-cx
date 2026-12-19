@@ -39,6 +39,15 @@ export function newSpaceIn(f) {
     .catch((e) => notify({ title: "New space", body: String(e), level: "error" }));
 }
 
+// A new space from a plain "+": on this computer the system folder picker asks which folder it
+// opens in (cancel makes nothing); another machine keeps its default shell folder.
+export function newSpacePicked(machine) {
+  if (machine) return run("space.new", { machine });
+  pickFolder({ prompt: "Select a folder for the new space" })
+    .then((folder) => { if (folder) run("space.new", { folder, machine: "" }); })
+    .catch((e) => notify({ title: "New space", body: String(e), level: "error" }));
+}
+
 // The folder a just-made space was asked for, if it is still fresh and fits.
 export function pendingFolder(m, id) {
   const p = shared(PENDING);

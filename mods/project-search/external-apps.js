@@ -179,8 +179,10 @@ export async function open(id, target) {
       else {
         const args = target.line && plan.at ? plan.at : plan.args;
         const values = { path, repo: repo ?? "", line: String(target.line ?? ""), column: String(target.column ?? 1) };
-        result = await exec(plan.command, args.filter((arg) => arg !== "{repo}" || repo)
-          .map((arg) => arg.replace(/\{(path|repo|line|column)\}/g, (_match, key) => values[key])));
+        const argv = args.filter((arg) => arg !== "{repo}" || repo)
+          .map((arg) => arg.replace(/\{(path|repo|line|column)\}/g, (_match, key) => values[key]));
+        // Windows launchers such as VS Code's `code` are .cmd shims that exec can't spawn directly.
+        result = platform === "windows" ? await exec("cmd.exe", ["/c", plan.command, ...argv]) : await exec(plan.command, argv);
       }
     }
     return result.code === 0 ? {} : failure(label, result.stderr.trim() || `Launcher exited with code ${result.code}`);
