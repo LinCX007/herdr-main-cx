@@ -406,25 +406,15 @@
                           }
                         }
                       ],
-                      "active": "files"
-                    },
-                    {
-                      "id": "git-term",
-                      "type": "block",
-                      "content": {
-                        "terminal": "git"
-                      },
-                      "size": {
-                        "px": 347
-                      },
-                      "min": 120
+                      "active": "prompts"
                     }
                   ],
                   "size": {
-                    "px": 376
+                    "px": 442
                   },
                   "min": 280,
                   "max": 900,
+                  "hidden": true,
                   "padding": [
                     1,
                     0
