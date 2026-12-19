@@ -406,7 +406,7 @@
                           }
                         }
                       ],
-                      "active": "prompts"
+                      "active": "files"
                     },
                     {
                       "id": "git-term",
@@ -415,13 +415,13 @@
                         "terminal": "git"
                       },
                       "size": {
-                        "px": 191
+                        "px": 347
                       },
                       "min": 120
                     }
                   ],
                   "size": {
-                    "px": 560
+                    "px": 376
                   },
                   "min": 280,
                   "max": 900,

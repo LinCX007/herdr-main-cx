@@ -1,9 +1,9 @@
 // Markdown <-> prompt groups. Pure functions (no host calls) so Node can test them.
-// A header (#..######) starts a group. In a group, each "- " / "* " item is one prompt
-// (indented lines continue it); a plain paragraph with no bullet is also one prompt.
+// A header (#..######) starts a group. Each "- " / "1." item is one prompt (indented lines
+// continue it); a plain paragraph with no bullet is also one prompt.
 
 const HEADER = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
-const BULLET = /^[-*+]\s+(.*)$/;
+const BULLET = /^(?:[-*+]|\d+[.)])\s+(.*)$/;
 
 export function parse(text) {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
@@ -53,4 +53,9 @@ export function addPrompt(text, title, prompt, level = 3) {
   if (lines.length) lines.push("");
   lines.push(`${"#".repeat(level)} ${title}`, ...bullet(prompt), "");
   return lines.join(eol);
+}
+
+// Prompt text as typed into a terminal: leading list numbers/bullets removed from each line.
+export function plain(text) {
+  return text.split("\n").map((l) => l.replace(/^\s*(?:\d+[.)]|[-*+])\s+/, "")).join("\n").trim();
 }

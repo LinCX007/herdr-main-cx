@@ -1,14 +1,29 @@
-// Prompts: the groups (markdown headers) and prompts in a markdown file. Click a prompt to copy it,
-// Send to type it into the focused terminal, + to add one (to a group or a new group).
+// Prompts: each group (markdown header) in a markdown file is one prompt. Right-click a prompt to
+// insert it (list numbers removed, not submitted) into the focused terminal; + adds to a group.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, Textarea, TextareaState } from "gpui-base";
-import { theme, readTextFile, writeTextFile, pickFiles, focused, hc, notify, checking, window } from "herdr";
-import { parse, addPrompt } from "./parse.js";
+import { theme, readTextFile, writeTextFile, pickFiles, focused, run, notify, checking, window, settings } from "herdr";
+import { parse, addPrompt, plain } from "./parse.js";
 
 const DEFAULT_PATH = "D:\\Obsidian-Vault\\AI Agents & Skills\\Agent-Prompt.md";
 const PATH_KEY = "prompts.path";
 const FOLD_KEY = "prompts.closed";
+const FILTER_KEY = "prompts.filter";
 const NEW_GROUP = "\u0000new";
+
+// Text cut to about two wrapped lines (estimated from the panel width) with "…".
+function clamp2(text, cpl) {
+  const cap = Math.max(10, cpl), out = [];
+  let left = 2;
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const need = Math.max(1, Math.ceil(lines[i].length / cap));
+    if (need <= left) { out.push(lines[i]); left -= need; if (left === 0 && i < lines.length - 1) { out[out.length - 1] += "\u2026"; return out.join("\n"); } continue; }
+    out.push(lines[i].slice(0, Math.max(0, left * cap - 1)).trimEnd() + "\u2026");
+    return out.join("\n");
+  }
+  return out.join("\n");
+}
 
 export default class Prompts extends View {
   init(_props, cx) {
@@ -16,6 +31,8 @@ export default class Prompts extends View {
     try { this.closed = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]")); } catch { this.closed = new Set(); }
     this.raw = null; this.data = { groups: [] }; this.error = null; this.msg = null;
     this.adding = false; this.target = null;
+    this.filter = localStorage.getItem(FILTER_KEY) || null; this.menu = false;
+    this.width = 460; this.hoverKey = null;
     this.groupInput = InputState.new({ placeholder: "New group name" });
     this.groupInput.on("change", (_e, cx) => cx.notify());
     this.promptInput = TextareaState.new({ placeholder: "Prompt text", rows: 6 });
@@ -59,6 +76,12 @@ export default class Prompts extends View {
     });
   }
 
+  setFilter(title, cx) {
+    this.filter = title; this.menu = false;
+    if (title) localStorage.setItem(FILTER_KEY, title); else localStorage.removeItem(FILTER_KEY);
+    cx.notify();
+  }
+
   openAdd(title, cx) {
     this.adding = true;
     this.target = title ?? this.target ?? this.data.groups[0]?.title ?? NEW_GROUP;
@@ -67,11 +90,15 @@ export default class Prompts extends View {
     cx.timer.after(150, () => this.promptInput.focus());
   }
 
-  send(text, cx) {
-    const t = focused()?.terminal;
-    if (!t) { this.say("No focused terminal", cx); return; }
+  // Pastes into the focused terminal (bracketed paste: not submitted), then restores the clipboard.
+  insert(text, cx) {
+    if (!focused()?.terminal) { this.say("No focused terminal", cx); return; }
+    const prev = cx.read_from_clipboard();
+    cx.write_to_clipboard(plain(text));
     cx.spawn(async (cx) => {
-      try { await hc(["send", t, text]); this.say("Sent", cx); } catch (e) { this.say("Send failed", cx); }
+      try { await run("terminal.paste", {}); this.say("Inserted", cx); }
+      catch (e) { this.say("Insert failed", cx); }
+      cx.timer.after(400, (cx) => { if (prev !== undefined) cx.write_to_clipboard(prev); });
     });
   }
 
@@ -107,6 +134,11 @@ export default class Prompts extends View {
       .text_color(primary ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer()
       .hover((s) => s.opacity(0.85)).on_click((_e, cx) => fn(cx)).child(label);
     const groups = this.data.groups;
+    const filter = groups.some((g) => g.title === this.filter) ? this.filter : null;
+    const shown = filter ? groups.filter((g) => g.title === filter) : groups;
+    const opt = (key, label) => div().id(`f-${key ?? "all"}`).flex_none().h(16).px(10).flex().items_center().text_size(12).cursor_pointer()
+      .text_color(filter === key ? t.foreground : t.muted).bg(filter === key ? t.selected : t.popover)
+      .hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.setFilter(key, cx)).truncate().child(label);
     const chip = (key, label) => {
       const on = this.target === key;
       return div().id(`chip-${key}`).px(8).h(22).flex().items_center().rounded(11).text_size(11.5).cursor_pointer()
@@ -126,17 +158,19 @@ export default class Prompts extends View {
         .child(btn("add-cancel", "Cancel", false, (cx) => { this.adding = false; cx.notify(); }))
         .child(btn("add-save", "Save", true, (cx) => this.save(cx))));
 
-    const row = (g, it, i) => v_flex().id(`p-${g.title}-${i}`).mx(10).mb(6).p(8).rounded(6)
-      .border_1().border_color(t.border).bg(t.surface).cursor_pointer()
-      .hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => { cx.write_to_clipboard(it.text); this.say("Copied", cx); })
-      .child(div().text_size(12.5).text_color(t.foreground).whitespace_normal().child(it.text))
-      .child(h_flex().pt(6).gap(6).justify_end()
-        .child(btn(`cp-${g.title}-${i}`, "Copy", false, (cx) => { cx.write_to_clipboard(it.text); this.say("Copied", cx); }))
-        .child(btn(`sd-${g.title}-${i}`, "Send \u21B5", false, (cx) => this.send(it.text, cx))));
+    const cpl = Math.floor(((this.width / (settings().zoom || 1)) - 52) / 7.2);
+    const row = (g, it, i) => {
+      const key = `${g.title}-${i}`, hot = this.hoverKey === key;
+      return v_flex().id(`p-${key}`).mx(10).mb(6).p(8).rounded(6)
+        .border_1().border_color(t.border).bg(t.surface)
+        .hover((s) => s.bg(t.hover))
+        .on_hover((h, cx) => { if (h) this.hoverKey = key; else if (this.hoverKey === key) this.hoverKey = null; cx.notify(); })
+        .on_mouse_down("right", (_e, cx) => this.insert(it.text, cx))
+        .child(div().text_size(12.5).text_color(t.foreground).whitespace_normal().child(hot ? it.text : clamp2(it.text, cpl)));
+    };
 
     const section = (g) => {
-      const open = !this.closed.has(g.title);
+      const open = filter || !this.closed.has(g.title);
       return v_flex().child(
         h_flex().id(`g-${g.title}`).h(30).px(10).gap(6).items_center().cursor_pointer().hover((s) => s.bg(t.hover))
           .on_click((_e, cx) => this.toggle(g.title, cx))
@@ -150,17 +184,27 @@ export default class Prompts extends View {
           : [div().px(28).pb(6).text_size(11.5).text_color(t.dim).child("No prompts")])));
     };
 
-    return v_flex().id("prompts").size_full().bg(t.popover).text_color(t.foreground)
+    return v_flex().id("prompts").on_size_change((s, cx) => { if (Math.abs(s.width - this.width) > 1) { this.width = s.width; cx.notify(); } }).size_full().bg(t.popover).text_color(t.foreground)
       .child(h_flex().h(40).px(10).gap(8).items_center().border_b_1().border_color(t.border)
         .child(div().flex_1().text_size(14).font_semibold().child("Prompts"))
         .when(this.msg, (el) => el.child(div().text_size(11.5).text_color(t.accent).child(this.msg)))
-        .child(btn("add-open", "+ Add", true, (cx) => this.openAdd(null, cx))))
+        .child(h_flex().id("filter").h(26).w(130).px(8).gap(4).items_center().rounded(6).border_1().border_color(t.input).bg(t.raised)
+          .text_size(12).cursor_pointer().hover((s) => s.opacity(0.85))
+          .on_click((_e, cx) => { this.menu = !this.menu; cx.notify(); })
+          .child(div().flex_1().truncate().child(filter ?? "All categories"))
+          .child(div().text_size(10).text_color(t.dim).child(this.menu ? "\u25B2" : "\u25BC")))
+        .when(this.adding, (el) => el
+          .child(btn("add-close", "Cancel", false, (cx) => { this.adding = false; cx.notify(); }))
+          .child(btn("add-confirm", "Save", true, (cx) => this.save(cx))))
+        .when(!this.adding, (el) => el.child(btn("add-open", "+ Add", true, (cx) => this.openAdd(null, cx)))))
       .child(h_flex().px(10).py(6).gap(8).items_center().border_b_1().border_color(t.border)
         .child(div().flex_1().truncate().text_size(11).text_color(this.error ? t.blocked : t.dim).child(this.error ?? this.path))
         .child(btn("browse", "Browse\u2026", false, (cx) => this.browse(cx))))
+      .when(this.menu, (el) => el.child(v_flex().id("filter-menu").max_h(260).overflow_y_scrollbar().py(6).gap(4).border_b_1().border_color(t.border).bg(t.popover)
+        .child(opt(null, "All categories")).children(groups.map((g) => opt(g.title, g.title)))))
       .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar().id("prompts-scroll").pb(10)
         .when(this.adding, (el) => el.child(form))
-        .children(groups.map(section))
+        .children(shown.map(section))
         .when(!groups.length && !this.error, (el) => el.child(div().p(16).text_size(12).text_color(t.dim).child("No headers found. Add a prompt to create a group."))));
   }
 }
