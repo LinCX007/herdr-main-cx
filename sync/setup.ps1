@@ -26,6 +26,7 @@ foreach ($f in (git -c core.quotepath=false ls-tree -r --name-only origin/main))
 }
 Invoke-Git checkout -q -f -B main origin/main
 Invoke-Git branch -q --set-upstream-to=origin/main
+Invoke-Git config filter.herdrlocal.clean 'node sync/local.mjs clean %f'
 Write-Host "Layout files checked out. Replaced files are in $HomeDir\$backup"
 if (-not (git config user.email)) { Write-Warning 'Set git user.name and user.email, or sync.ps1 cannot commit.' }
 if ($SkipApp) { return }

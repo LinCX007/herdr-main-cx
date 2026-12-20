@@ -61,30 +61,27 @@ export class NestedAgents {
   }
 
   // One child per space, so the list's scroll-to-active index stays right.
-  block(t, space, spaceRow) {
+  block(t, space, spaceRow, fill) {
     const members = this.folded.has(space) ? [] : this.bySpace.get(space) ?? [];
     return v_flex().flex_none().child(spaceRow)
-      .children(members.map((a, i) => this.agentRow(t, a, i === members.length - 1)));
+      .children(members.map((a, i) => this.agentRow(t, a, fill)));
   }
 
-  agentRow(t, a, last) {
+  agentRow(t, a, fill) {
     const { label, detail } = this.titles.get(a.address);
-    // The session's own name (the terminal title) first; the tab's name only when it says nothing.
-    const live = clean(a.title);
-    const telling = live && live.toLowerCase() !== a.program?.name?.toLowerCase() && !/^([~/]|[A-Za-z]:\\)|\.exe$/i.test(live);
-    const title = telling ? live : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
+    // The tab's name (as the tab bar shows it), not the session's terminal title.
+    const title = detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
     const pic = appIcon(a.program, 14, t);
-    return h_flex().id(`space-agent-${a.address}`).h(26).pl(16).pr(8).gap(7).rounded(7).flex_none().items_center()
-      .when(a.focused, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
+    return h_flex().id(`space-agent-${a.address}`).relative().h(24).pl(33).pr(8).gap(7).rounded(7).flex_none().items_center()
+      .hover(s => s.bg(t.hover)).cursor_pointer()
       .tooltip(title)
       .on_mouse_down("right", agentMenu(a.address))
       .on_click(() => focusAgent({ pane: a.pane }))
-      // Tree line: down to this row, and on to the next one unless it is the last.
-      .child(div().relative().self_stretch().w(9).flex_none()
-        .child(div().absolute().left(0).top(0).w(9).h(13).border_l(1.5).border_b(1.5).rounded_bl(6).border_color(t.input))
-        .when(!last, el => el.child(div().absolute().left(0).top(7).bottom(0).w(1.5).bg(t.input))))
+      // The active agent: a small dot in its space's color, in front of the icon.
+      .when(a.focused, el => el.child(div().absolute().left(23).top(9).size(6).rounded_full().bg(fill ?? t.accent)))
       .when(Boolean(pic), el => el.child(pic))
       .child(div().flex_1().min_w(0).truncate().text_color(a.focused ? t.foreground : t.muted).child(title))
-      .child(mark(t, a.status));
+      // Idle is the resting state: no mark.
+      .when(a.status !== "idle", el => el.child(mark(t, a.status)));
   }
 }

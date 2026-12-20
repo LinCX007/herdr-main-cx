@@ -10,4 +10,6 @@
 
 ## Two computers
 - This folder is a git working tree of the private repo `LinCX007/herdr-main-cx`; sync with `sync/sync.ps1`.
-- A new personal mod needs a `!/mods/<name>/` line in `.gitignore`, or the other computer never gets it.
+- Every mod under `mods/` is synced unless `.gitignore` excludes it. Give each new mod a `mod.json`
+  (`{"place":"none"}` for popups), or Herdr docks it into the layout.
+- Per-computer values stay out of git: see `sync/local.mjs`.

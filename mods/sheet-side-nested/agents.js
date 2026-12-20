@@ -27,11 +27,8 @@ export function labelsFor(list) {
     const tab = tabs.get(a.tab);
     const many = counts.get(a.tab) > 1;
     const lead = many ? a : leads.get(a.tab);
-    const program = lead?.program?.name;
-    const live = clean(lead?.title);
-    const path = /^[~/]|^[A-Za-z]:\\/.test((lead?.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
-    const telling = live && live !== (lead?.terminal ?? lead?.address) && live !== program && !path && !live.includes("@") && live.toLowerCase() !== lead?.program?.key;
-    const label = tab ? ((tab.name === program || !tab.named || many) && telling ? live : tab.name) : a.title || a.program?.name || "";
+    // The tab's name, never the session's terminal title.
+    const label = tab ? tab.name : a.title || a.program?.name || "";
     const detail = /^\d+$/.test(label) ? null : label;
     const key = JSON.stringify([a.space_name, detail]);
     seen.set(key, (seen.get(key) ?? 0) + 1);
@@ -73,7 +70,7 @@ export function mark(t, status) {
 // mod reads the live state itself, so only the terminal's address goes along.
 export const agentMenu = address => (_e, cx) => {
   cx.stop_propagation();
-  openOverlay({ mod: "agent-menu", kind: "popup", at: "pointer", width: 160, height: 42, props: { terminal: address } });
+  openOverlay({ mod: "agent-menu", kind: "popup", at: "pointer", width: 160, height: 68, props: { terminal: address } });
 };
 
 // Agent address -> helpers folded (true) or shown (false), as the person last chose. Read fresh

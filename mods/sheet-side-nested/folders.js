@@ -2,7 +2,7 @@
 // foldable groups, kept in the same shared "space.folders" as spaces-sidebar (see model.js).
 // This file holds the glue: dialogs, the folder menu, and "new space in a folder".
 
-import { openOverlay, run, setShared, shared, spaces } from "herdr";
+import { notify, openOverlay, pickFolder, run, setShared, shared, spaces } from "herdr";
 import * as model from "./model.js";
 
 const MOD = "sheet-side-nested";
@@ -26,9 +26,26 @@ export function change(fn) {
 }
 
 // A new space on the folder's machine; the next space to show up there is filed into the folder.
+// On this computer the system folder picker asks which folder the space opens in (as ctrl-shift-n
+// does); cancelling makes nothing. The picker is local only, so another machine keeps its default.
 export function newSpaceIn(f) {
-  setShared(PENDING, { folder: f.id, at: Date.now(), known: spaces().map((s) => s.id) });
-  run("space.new", { machine: f.on ?? "" });
+  const file = (folder) => {
+    setShared(PENDING, { folder: f.id, at: Date.now(), known: spaces().map((s) => s.id) });
+    run("space.new", folder ? { folder } : { machine: f.on ?? "" });
+  };
+  if (f.on) return file(null);
+  pickFolder({ prompt: "Select a folder for the new space" })
+    .then((folder) => { if (folder) file(folder); })
+    .catch((e) => notify({ title: "New space", body: String(e), level: "error" }));
+}
+
+// A new space from a plain "+": on this computer the system folder picker asks which folder it
+// opens in (cancel makes nothing); another machine keeps its default shell folder.
+export function newSpacePicked(machine) {
+  if (machine) return run("space.new", { machine });
+  pickFolder({ prompt: "Select a folder for the new space" })
+    .then((folder) => { if (folder) run("space.new", { folder, machine: "" }); })
+    .catch((e) => notify({ title: "New space", body: String(e), level: "error" }));
 }
 
 // The folder a just-made space was asked for, if it is still fresh and fits.

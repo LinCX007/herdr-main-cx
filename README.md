@@ -24,9 +24,13 @@ Every day, before you start and after you change the layout:
 pwsh -ExecutionPolicy Bypass -File $HOME\.config\herdr-app\sync\sync.ps1
 ```
 
-- Shared: `layouts/main-cx.json`, the personal mods, `keys.json`, `settings.json`, `AGENTS.local.md`.
-- Per computer: panel sizes, spaces, tickets (`.scratch/`), sign-ins.
-- A new mod is not shared until you add it to `.gitignore`.
+- Shared: `layouts/main-cx.json`, every personal mod, `keys.json`, `settings.json`, `AGENTS.local.md`.
+- Per computer: zoom, panel sizes and folding, the open panel tab, the space color on the focus border
+  (`sync/local.mjs`), the prompt file path (`prompts.local.txt`, set with Browse), spaces,
+  tickets (`.scratch/`), sign-ins.
+- A new mod is shared automatically. To keep one local, list it in `.gitignore`.
+- To publish one of the per-computer layout values as the new shared default:
+  `git -c filter.herdrlocal.clean=cat add --renormalize layouts/main-cx.json`, then commit.
 - On a conflict, fix the marked file, run `git rebase --continue`, then `sync.ps1` again.
 
 ## Install

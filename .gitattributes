@@ -1,2 +1,5 @@
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+# Machine-local values are swapped back before commit.
+settings.json filter=herdrlocal
+layouts/main-cx.json filter=herdrlocal

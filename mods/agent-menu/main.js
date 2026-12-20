@@ -9,8 +9,8 @@
 // A row with a pane closes the pane, a sub-agent without one is killed.
 
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
-import { run, props, closeOverlay, notify, theme, agents, terminals, panes, spaces } from "herdr";
+import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { run, props, closeOverlay, openOverlay, notify, theme, agents, terminals, panes, spaces } from "herdr";
 
 // An error counts as blocked, as in the sidebar.
 const urgent = (s) => (s === "error" ? "blocked" : s);
@@ -53,7 +53,14 @@ function describe(address) {
     spaceName: agent?.space_name ?? null,
     lastInSpace,
     pane: agent?.pane ?? null,
-    name: agent?.tab_name || self?.name || self?.template || self?.program?.name || address,
+    // An unnamed tab is just its number ("2"); say which agent it is instead, as the sidebar does.
+    name: (() => {
+      const tab = agent?.tab_name;
+      const who = self?.program?.name || self?.name || self?.template || address;
+      const label = tab && !/^\d+$/.test(tab) ? tab : who;
+      const sp = agent?.space_name;
+      return sp && !label.includes(sp) ? `${label} (${sp})` : label;
+    })(),
     notIdle,
     subs: family.length - (self ? 1 : 0),
   };
@@ -63,10 +70,57 @@ export default class AgentMenu extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
     this.handle.focus();
+    if (props()?.rename) this.initRename(cx);
+  }
+
+  // Rename dialog: the agent row shows its tab's name, so this renames that tab.
+  initRename(cx) {
+    const a = agents().find((x) => x.address === props()?.terminal);
+    const cur = a?.tab_name && !/^\d+$/.test(a.tab_name) ? a.tab_name : "";
+    this.text = cur;
+    this.input = InputState.new({ value: cur, placeholder: "Agent name" });
+    if (cur) this.input.set_selected_range({ start: 0, end: cur.length });
+    this.input.on("change", (_e, c) => { this.text = this.input.value(); c.notify(); });
+    this.input.on("submit", () => this.saveRename());
+    this.focused = true;
+    this.input.on("focus", (_e, c) => { this.focused = true; c.notify(); });
+    this.input.on("blur", (_e, c) => { this.focused = false; c.notify(); });
+    this.input.focus();
+    cx.timer.after(600, () => this.input.focus());
+  }
+
+  askRename() {
+    const p = props();
+    closeOverlay(p?.overlay);
+    openOverlay({ mod: "agent-menu", kind: "dialog", width: 420, height: 176, props: { terminal: p?.terminal, rename: true } });
+  }
+
+  // An empty name gives the tab its number back (tab.rename "").
+  saveRename() {
+    const p = props();
+    const a = agents().find((x) => x.address === p?.terminal);
+    closeOverlay(p?.overlay);
+    if (a?.tab) run("tab.rename", { id: a.tab, name: (this.text ?? "").trim() });
+  }
+
+  renderRename() {
+    const t = theme();
+    const p = props();
+    const button = (id, label, primary, onClick) =>
+      h_flex().id(id).h(32).px(14).items_center().rounded(8).border_1().border_color(primary ? t.solid : t.input).bg(primary ? t.solid : t.raised)
+        .text_color(primary ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().hover((s) => s.opacity(0.88)).on_click(onClick).child(label);
+    return v_flex().id("agent-rename").track_focus(this.handle)
+      .on_key_down((e, cx) => { if (e.key === "escape") { closeOverlay(p?.overlay); cx.stop_propagation(); } })
+      .size_full().min_h(0).p(18).gap(12).rounded(8).bg(t.popover).text_size(13)
+      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Rename agent")).child(div().text_size(11).text_color(t.dim).child("Esc")))
+      .child(Input.new(this.input).h(36).px(10).rounded(9).border_1().border_color(this.focused ? t.accent : t.input).bg(t.background).text_size(12.8).text_color(t.foreground))
+      .child(h_flex().justify_end().gap(8)
+        .child(button("rn-cancel", "Cancel", false, () => closeOverlay(p?.overlay)))
+        .child(button("rn-save", "Save", true, () => this.saveRename())));
   }
 
   // Step 1 (popup): check the agent is Idle, then ask. Nothing is closed here.
-  close() {
+  askClose() {
     const p = props();
     const { name, notIdle, subs, lastInSpace } = describe(p?.terminal);
     closeOverlay(p?.overlay);
@@ -158,7 +212,9 @@ export default class AgentMenu extends View {
 
   render(_cx) {
     if (props()?.confirm) return this.renderConfirm();
+    if (props()?.rename) return this.renderRename();
     const t = theme();
+    const canRename = !!agents().find((x) => x.address === props()?.terminal)?.tab;
     return v_flex()
       .id("agent-menu")
       .track_focus(this.handle)
@@ -168,13 +224,14 @@ export default class AgentMenu extends View {
       .bg(t.popover)
       .text_size(12)
       .on_key_down((e, cx) => {
-        if (e.key === "enter") this.close();
+        if (e.key === "enter") this.askClose();
         else if (e.key === "escape") closeOverlay(props()?.overlay);
         else return;
         cx.stop_propagation();
       })
       .gap(2)
-      .child(this.item("close-agent", "mods/workspace-chrome/x.svg", "Close", () => this.close(), true))
+      .when(canRename, (el) => el.child(this.item("rename-agent", "mods/workspace-chrome/square-pen.svg", "Rename", () => this.askRename())))
+      .child(this.item("close-agent", "mods/workspace-chrome/x.svg", "Close", () => this.askClose(), true))
     ;
   }
 }
