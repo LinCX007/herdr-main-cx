@@ -87,6 +87,25 @@ async function localTickets(root) {
   return found;
 }
 
+// to-spec's document, one per feature folder.
+async function localSpecs(root) {
+  const scratch = join(root, ".scratch");
+  const features = await readdir(scratch, { withFileTypes: true }).catch(() => []);
+  const found = [];
+  for (const { name } of features.filter((f) => f.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+    const path = join(scratch, name, "spec.md");
+    const text = await readFile(path, "utf8").catch(() => null);
+    if (text === null) continue;
+    found.push({
+      title: /^#\s+(.*)$/m.exec(text)?.[1].trim() ?? name,
+      status: field(text, "Status").toLowerCase(),
+      file: `.scratch/${name}/spec.md`,
+      path,
+    });
+  }
+  return found;
+}
+
 const finished = (status) => status === "resolved" || status === "wontfix" || status === "done";
 
 function localItem(ticket, all, github) {
@@ -251,17 +270,18 @@ export async function list({ dir, data = HOME_DATA }, deps = system) {
   const { root, repo } = await project(dir, deps);
   const tickets = await localTickets(root);
   const local = tickets.map((t) => localItem(t, tickets, Boolean(repo)));
-  if (!repo) return { mode: "local", root, repo, online: true, items: local };
+  const specs = await localSpecs(root);
+  if (!repo) return { mode: "local", root, repo, online: true, items: local, specs };
   const cache = join(data, `${key(root)}.json`);
   try {
     const items = await githubIssues(deps, root, repo);
     await mkdir(data, { recursive: true });
     await writeFile(cache, JSON.stringify({ repo, items }));
-    return { mode: "github", root, repo, online: true, items: [...local, ...items] };
+    return { mode: "github", root, repo, online: true, items: [...local, ...items], specs };
   } catch (e) {
     const saved = await readFile(cache, "utf8").then(JSON.parse, () => null);
     const items = saved?.repo === repo ? saved.items : [];
-    return { mode: "github", root, repo, online: false, error: e.message, items: [...local, ...items] };
+    return { mode: "github", root, repo, online: false, error: e.message, items: [...local, ...items], specs };
   }
 }
 

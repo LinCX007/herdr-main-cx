@@ -14,6 +14,10 @@ const STATUSES = [
   ["needs-triage", "Needs triage"], ["needs-info", "Needs info"], ["ready-for-agent", "Ready for agent"],
   ["ready-for-human", "Ready for human"], ["claimed", "In progress"], ["resolved", "Done"], ["wontfix", "Won't fix"],
 ];
+// Spec groups, by the status in spec.md; anything else falls under "No status".
+const SPEC_ICONS = { "needs-triage": "🔍", "needs-info": "❓", "ready-for-agent": "🤖", "ready-for-human": "🙋", claimed: "🔨", resolved: "✅", wontfix: "🚫" };
+const SPEC_GROUPS = [...STATUSES.map(([status, label]) => [status, SPEC_ICONS[status], status === "resolved" ? "Resolved" : label]), ["", "❔", "No status"]];
+const VIEWS = ["specs", "tickets", "issues"];
 const EVERY = { local: 5000, github: 60000 };
 const MENU = { width: 190, height: 262 };
 // Set by the menu (another copy of this mod) so the panel reads again at once.
@@ -66,8 +70,9 @@ export default class Tickets extends View {
     }
     this.closed = new Set(["done"]);
     this.token = 0;
-    // Tickets: local files and status groups. Issues: the repo's GitHub issues browser.
-    this.view = localStorage.getItem("view") === "issues" ? "issues" : "tickets";
+    // Specs: each feature's spec.md. Tickets: local files and status groups. Issues: the repo's GitHub issues browser.
+    const saved = localStorage.getItem("view");
+    this.view = VIEWS.includes(saved) ? saved : "tickets";
     this.gh = new GithubIssues(cx, () => this.view === "issues" && window()?.visible !== false && shown(layout()));
     this.input = InputState.new({ placeholder: "New ticket, press Enter to add" });
     this.input.on("submit", (_e, cx) => this.add(cx));
@@ -341,6 +346,52 @@ export default class Tickets extends View {
     if (!closed) list.children(items.map((item) => this.row(item)));
   }
 
+  specList(list) {
+    const t = theme();
+    const known = SPEC_GROUPS.map(([status]) => status);
+    for (const [status, emoji, label] of SPEC_GROUPS) {
+      const specs = this.data.specs.filter((s) => (known.includes(s.status) ? s.status : "") === status);
+      if (!specs.length) continue;
+      const id = `spec-${status || "none"}`;
+      const closed = this.closed.has(id);
+      list.child(h_flex()
+        .id(`group-${id}`)
+        .flex_none()
+        .h(34)
+        .px(8)
+        .gap(6)
+        .items_center()
+        .text_size(14)
+        .text_color(t.muted)
+        .cursor_pointer()
+        .hover((s) => s.text_color(t.foreground))
+        .on_click((_e, cx) => {
+          if (closed) this.closed.delete(id);
+          else this.closed.add(id);
+          cx.notify();
+        })
+        .child(icon(closed ? "chevron-right" : "chevron-down", 12))
+        .child(div().flex_none().child(emoji))
+        .child(div().font_semibold().child(label))
+        .child(div().child(String(specs.length))));
+      if (closed) continue;
+      list.children(specs.map((spec) => h_flex()
+        .id(`spec-${spec.file}`)
+        .flex_none()
+        .h(28)
+        .pl(26)
+        .pr(8)
+        .items_center()
+        .rounded(7)
+        .cursor_pointer()
+        .hover((s) => s.bg(t.hover))
+        .tooltip(spec.file)
+        .on_click((_e, cx) => this.open(spec, cx))
+        .child(div().flex_1().min_w(0).truncate().child(spec.title))));
+    }
+    if (!this.data.specs.length) list.child(this.message("No specs yet."));
+  }
+
   message(text, error = false) {
     const t = theme();
     return div().flex_none().p(8).text_size(12).whitespace_normal().text_color(error ? t.ansi1 : t.dim).child(text);
@@ -360,6 +411,7 @@ export default class Tickets extends View {
     if (this.menu) return this.renderMenu();
     const t = t0;
     const issues = this.view === "issues";
+    const specs = this.view === "specs";
     const name = this.data?.repo ?? (this.data?.root ?? this.folder ?? "").split(/[\\/]/).pop();
     const root = v_flex()
       .id("tickets-root")
@@ -381,9 +433,10 @@ export default class Tickets extends View {
         .items_center()
         .border_b(1)
         .border_color(t.border)
-        .child(div().flex_1().min_w(0).truncate().child((issues ? this.gh.repo : name) || "Work"))
+        .child(div().flex_1().min_w(0).truncate().child((issues ? this.gh.repo : name) || "Inbox"))
         .child(h_flex().flex_none().p(2).gap(2).rounded(8).border_1().border_color(t.border)
-          .child(this.segment("view-tickets", "Workflow", !issues, t, (_e, cx) => this.setView("tickets", cx)))
+          .child(this.segment("view-specs", "Specs", specs, t, (_e, cx) => this.setView("specs", cx)))
+          .child(this.segment("view-tickets", "Tickets", !issues && !specs, t, (_e, cx) => this.setView("tickets", cx)))
           .child(this.segment("view-issues", "GitHub", issues, t, (_e, cx) => this.setView("issues", cx))))
         .child(div()
           .id("tickets-refresh")
@@ -400,7 +453,7 @@ export default class Tickets extends View {
           .child((issues ? this.gh.syncing : this.loading || this.writing) ? icon("refresh", 15).spin(900) : icon("refresh", 15))));
     if (issues) return root.child(this.gh.render(cx));
     if (this.machine) return root.child(this.message("Folders on remote machines are not supported yet."));
-    root.child(h_flex()
+    if (!specs) root.child(h_flex()
       .flex_none()
       .p(8)
       .child(Input.new(this.input)
@@ -419,7 +472,8 @@ export default class Tickets extends View {
     if (this.data?.online === false) root.child(this.message(`Offline, showing cached data: ${this.error}`, true));
     else if (this.error) root.child(this.message(this.error, true));
     const list = v_flex().id("tickets-list").flex_1().min_h(0).overflow_y_scrollbar().p(6);
-    if (this.data) {
+    if (this.data && specs) this.specList(list);
+    else if (this.data) {
       for (const group of GROUPS) this.group(list, group);
       if (!this.data.items.length) list.child(this.message("No tickets yet."));
     }

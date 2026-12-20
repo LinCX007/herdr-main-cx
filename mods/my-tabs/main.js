@@ -105,6 +105,7 @@ export default class Tabs extends View {
         if (c === "toggle-sidebar") toggleSidebar();
         else if (c === "toggle-panel") this.togglePanel(cx);
         else if (c === "toggle-both") this.toggleBoth(cx);
+        else if (c === "toggle-git") this.toggleGit(cx);
         if (c === "close-tab" && f?.tab) safeCloseTab(f.tab);
         else if (c === "close-pane" && f?.pane) safeClosePane(f.pane);
         cx.notify();
@@ -153,11 +154,41 @@ export default class Tabs extends View {
     }
   }
 
-  // Fold or unfold the right-hand panel; unfolding brings back the tab (Files, Git, ...) it showed last.
+  // Show the Git panel, or fold it when it is the one showing.
+  toggleGit(cx) {
+    const root = layout(), panel = findNode(root, "panel"), body = findNode(root, "panel-body");
+    if (!findNode(body, "changes")) return;
+    this.choosePanel(spaces().find(p => p.active), shownPanel(panel, body) === "changes" ? null : "changes", cx);
+  }
+
+  // The tab's file editor, if folding may close it: Herdr closes a tab with its last pane.
+  foldableEditor(tab) {
+    const here = panes().filter(p => p.tab === tab);
+    return here.length > 1 ? here.find(p => p.mod === "file-editor") : undefined;
+  }
+
+  // Fold or unfold the right side: the panel (Files, Git, ...) and the tab's file editor.
+  // Unfolding brings back what folding put away, else the panel tab shown last.
   togglePanel(cx) {
     const root = layout(), panel = findNode(root, "panel"), body = findNode(root, "panel-body");
     const space = spaces().find(p => p.active);
-    this.choosePanel(space, shownPanel(panel, body) ? null : body?.active ?? "files", cx);
+    const tab = focused()?.tab;
+    const live = spaces().flatMap(sp => sp.tabs.map(x => x.id));
+    const folded = Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem("folded") ?? "{}")).filter(([id]) => live.includes(id)));
+    const was = folded[tab];
+    const panelOpen = Boolean(shownPanel(panel, body));
+    const editor = this.foldableEditor(tab);
+    if (panelOpen || editor) {
+      // A panel opened by hand since the last fold must not forget the editor put away then.
+      folded[tab] = { panel: panelOpen, editor: Boolean(editor || was?.editor) };
+      if (editor) run("pane.close", { pane: editor.pane });
+      if (panelOpen) this.choosePanel(space, null, cx);
+    } else {
+      delete folded[tab];
+      if (was?.editor) this.editorAction(tab, "open-editor");
+      if (!was || was.panel) this.choosePanel(space, body?.active ?? "files", cx);
+    }
+    if (!checking()) localStorage.setItem("folded", JSON.stringify(folded));
   }
 
   // Each tab's last run: { since, end }. The value stays after the task ends (end set) and is replaced
@@ -182,7 +213,7 @@ export default class Tabs extends View {
     const root = layout(), sidebar = findNode(root, SIDEBAR.id);
     const panel = findNode(root, "panel"), body = findNode(root, "panel-body");
     const sidebarOpen = Boolean(sidebar) && !sidebar.hidden && expanded(sidebar.size?.px ?? DEFAULT_SIDEBAR_WIDTH);
-    const panelOpen = Boolean(shownPanel(panel, body));
+    const panelOpen = Boolean(shownPanel(panel, body) || this.foldableEditor(focused()?.tab));
     const open = sidebarOpen || panelOpen;
     if (sidebarOpen === open) toggleSidebar();
     if (panelOpen === open) this.togglePanel(cx);
@@ -383,7 +414,7 @@ export default class Tabs extends View {
             run("tab.select", { id: c.id });
           } else run("tab.select", { id: c.id });
         })
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "my-tabs-menu", kind: "popup", width: 230, props: { target: { id: c.id, space: c.space?.id ?? space.id, bar: shown.map(s => ({ id: s.id, space: s.space?.id ?? space.id })) } } }); })
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "sheet-tab-menu", kind: "popup", width: 230, props: { target: { id: c.id, space: c.space?.id ?? space.id, bar: shown.map(s => ({ id: s.id, space: s.space?.id ?? space.id })) } } }); })
         .child(spaceBadge(t, owner))
         .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
@@ -463,7 +494,7 @@ export default class Tabs extends View {
           () => this.editorAction(selected, "toggle-editor"), editorOpen ? "Close this tab’s file editor" : "Open this tab’s file editor").mr(0)))
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Git", "mods/changes/changes.svg")))
-        .when(panelIcons && enabled.includes("issues"), el => el.child(panelButton("issues", "Work", "mods/branch-issue/icons/issue.svg")))
+        .when(panelIcons && enabled.includes("issues"), el => el.child(panelButton("issues", "Inbox", "mods/branch-issue/icons/issue.svg")))
         .when(panelIcons && enabled.includes("prompts"), el => el.child(panelButton("prompts", "Prompts", "mods/prompts/prompts.svg")))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))

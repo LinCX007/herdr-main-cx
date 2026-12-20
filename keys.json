@@ -3,7 +3,9 @@
     "ctrl-shift-n": "mod.open:pick-space",
     "ctrl-b": "my-tabs.toggle-sidebar",
     "alt-b": "my-tabs.toggle-panel",
-    "ctrl-alt-b": "my-tabs.toggle-both"
+    "ctrl-alt-b": "my-tabs.toggle-both",
+    "alt-e": "my-tabs.toggle-editor",
+    "alt-g": "my-tabs.toggle-git"
   },
   "global": {
     "alt-1": "space.select:1",

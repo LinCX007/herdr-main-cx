@@ -263,3 +263,19 @@ test("github is asked for dependencies and sub-issues", async (t) => {
   assert.ok(asked.length);
   for (const fields of asked) assert.ok(fields.includes("blockedBy") && fields.includes("subIssues"));
 });
+
+test("list reads each feature's spec.md with its title and status", async (t) => {
+  const { dir, data } = await project(t);
+  const specs = { calc: "# Larger UI\n\n**Status:** resolved\n", bare: "no heading\n" };
+  for (const [feature, text] of Object.entries(specs)) {
+    await mkdir(join(dir, ".scratch", feature), { recursive: true });
+    await writeFile(join(dir, ".scratch", feature, "spec.md"), text);
+  }
+  await ticket(dir, "nospec", "01-a.md", "# 01: A\n");
+  const out = await list({ dir, data }, world());
+  assert.deepEqual(out.specs.map((s) => [s.title, s.status, s.file]), [
+    ["bare", "", ".scratch/bare/spec.md"],
+    ["Larger UI", "resolved", ".scratch/calc/spec.md"],
+  ]);
+  assert.equal(out.specs[1].path, join(dir, ".scratch", "calc", "spec.md"));
+});
